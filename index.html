@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deadlock Simulation</title>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --success: #4cc9f0;
+            --warning: #f72585;
+            --danger: #e63946;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --card-bg: rgba(255, 255, 255, 0.9);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--dark);
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 25px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: var(--secondary);
+            font-weight: 700;
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--gray);
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        
+        .game-area {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        .simulation-container {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .controls {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .simulation-area {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 25px;
+            min-height: 400px;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        
+        .process {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            font-weight: 600;
+            transition: all 0.4s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            color: white;
+            z-index: 10;
+        }
+        
+        .resource {
+            width: 60px;
+            height: 60px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            font-weight: 600;
+            transition: all 0.4s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            color: white;
+            z-index: 10;
+        }
+        
+        .allocated {
+            border: 3px solid var(--success);
+        }
+        
+        .requested {
+            border: 3px dashed var(--warning);
+        }
+        
+        .deadlock {
+            animation: pulse 1.5s infinite;
+            border: 3px solid var(--danger);
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .connection {
+            position: absolute;
+            height: 3px;
+            background: var(--gray);
+            transform-origin: 0 0;
+            z-index: 1;
+            transition: all 0.4s ease;
+        }
+        
+        .section-title {
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            color: var(--secondary);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .section-title i {
+            font-size: 1.2rem;
+        }
+        
+        .btn {
+            padding: 12px 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn:hover {
+            background: var(--secondary);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+        }
+        
+        .btn-danger:hover {
+            background: #c1121f;
+        }
+        
+        .btn-warning {
+            background: var(--warning);
+        }
+        
+        .btn-warning:hover {
+            background: #b5179e;
+        }
+        
+        .btn-success {
+            background: var(--success);
+        }
+        
+        .btn-success:hover {
+            background: #3a86ff;
+        }
+        
+        .scenario-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .scenario-btn {
+            padding: 12px;
+            background: rgba(67, 97, 238, 0.1);
+            border: 2px solid transparent;
+            border-radius: 8px;
+            color: var(--primary);
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            text-align: center;
+        }
+        
+        .scenario-btn:hover {
+            background: rgba(67, 97, 238, 0.2);
+        }
+        
+        .scenario-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .conditions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .condition-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+        }
+        
+        .condition-card.active {
+            border-left-color: var(--success);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .condition-card.deadlock {
+            border-left-color: var(--danger);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .condition-icon {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+        }
+        
+        .condition-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: var(--dark);
+        }
+        
+        .condition-desc {
+            font-size: 0.85rem;
+            color: var(--gray);
+        }
+        
+        .info-panel {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .log {
+            height: 150px;
+            overflow-y: auto;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.9rem;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border-left: 4px solid var(--gray);
+        }
+        
+        .log-success {
+            background: rgba(76, 201, 240, 0.1);
+            border-left-color: var(--success);
+        }
+        
+        .log-warning {
+            background: rgba(247, 37, 133, 0.1);
+            border-left-color: var(--warning);
+        }
+        
+        .log-error {
+            background: rgba(230, 57, 70, 0.1);
+            border-left-color: var(--danger);
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        @media (max-width: 1100px) {
+            .game-area {
+                grid-template-columns: 1fr;
+            }
+            
+            .conditions {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .scenario-selector, .btn-group {
+                grid-template-columns: 1fr;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Deadlock Simulation</h1>
+            <p class="subtitle">Visualize the four necessary conditions for deadlock and learn how to prevent it in operating systems</p>
+        </header>
+        
+        <div class="game-area">
+            <div class="simulation-container">
+                <h2 class="section-title"><i class="fas fa-project-diagram"></i> Simulation</h2>
+                <div class="simulation-area" id="simulationArea">
+                    <!-- Processes and resources will be dynamically added here -->
+                </div>
+                
+                <h2 class="section-title"><i class="fas fa-list-check"></i> Deadlock Conditions</h2>
+                <div class="conditions">
+                    <div class="condition-card" id="mutualExclusion">
+                        <div class="condition-icon">🔒</div>
+                        <h3 class="condition-title">Mutual Exclusion</h3>
+                        <p class="condition-desc">Resources cannot be shared</p>
+                    </div>
+                    <div class="condition-card" id="holdAndWait">
+                        <div class="condition-icon">⏳</div>
+                        <h3 class="condition-title">Hold and Wait</h3>
+                        <p class="condition-desc">Processes hold resources while waiting for others</p>
+                    </div>
+                    <div class="condition-card" id="noPreemption">
+                        <div class="condition-icon">🚫</div>
+                        <h3 class="condition-title">No Preemption</h3>
+                        <p class="condition-desc">Resources cannot be forcibly taken</p>
+                    </div>
+                    <div class="condition-card" id="circularWait">
+                        <div class="condition-icon">🔄</div>
+                        <h3 class="condition-title">Circular Wait</h3>
+                        <p class="condition-desc">Circular chain of processes waiting for resources</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <div class="control-group">
+                    <h2 class="section-title"><i class="fas fa-sliders-h"></i> Scenarios</h2>
+                    <div class="scenario-selector">
+                        <button class="scenario-btn active" data-scenario="no-deadlock">
+                            <i class="fas fa-check-circle"></i> No Deadlock
+                        </button>
+                        <button class="scenario-btn" data-scenario="deadlock">
+                            <i class="fas fa-exclamation-triangle"></i> Deadlock
+                        </button>
+                        <button class="scenario-btn" data-scenario="prevention">
+                            <i class="fas fa-shield-alt"></i> Prevention
+                        </button>
+                        <button class="scenario-btn" data-scenario="avoidance">
+                            <i class="fas fa-user-shield"></i> Avoidance
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <h2 class="section-title"><i class="fas fa-play-circle"></i> Actions</h2>
+                    <button class="btn btn-success" id="stepBtn">
+                        <i class="fas fa-forward"></i> Step Forward
+                    </button>
+                    <div class="btn-group">
+                        <button class="btn btn-warning" id="resetBtn">
+                            <i class="fas fa-redo"></i> Reset
+                        </button>
+                        <button class="btn btn-danger" id="deadlockBtn">
+                            <i class="fas fa-skull-crossbones"></i> Force Deadlock
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <h2 class="section-title"><i class="fas fa-clipboard-list"></i> Simulation Log</h2>
+                    <div class="log" id="log">
+                        <div class="log-entry log-success">Simulation started. Select a scenario and click Step Forward.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="info-panel">
+            <h2 class="section-title"><i class="fas fa-info-circle"></i> About Deadlocks</h2>
+            <p>A deadlock is a situation where a set of processes are blocked because each process is holding a resource and waiting for another resource acquired by some other process.</p>
+            <p>All four conditions must hold simultaneously for a deadlock to occur. Try different scenarios to see how deadlocks form and how they can be prevented.</p>
+        </div>
+    </div>
+
+    <script>
+        // Simulation state
+        const state = {
+            scenario: 'no-deadlock',
+            step: 0,
+            processes: [],
+            resources: [],
+            allocations: [],
+            requests: [],
+            deadlock: false
+        };
+
+        // DOM elements
+        const simulationArea = document.getElementById('simulationArea');
+        const stepBtn = document.getElementById('stepBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const deadlockBtn = document.getElementById('deadlockBtn');
+        const log = document.getElementById('log');
+        const scenarioBtns = document.querySelectorAll('.scenario-btn');
+        const conditionCards = {
+            mutualExclusion: document.getElementById('mutualExclusion'),
+            holdAndWait: document.getElementById('holdAndWait'),
+            noPreemption: document.getElementById('noPreemption'),
+            circularWait: document.getElementById('circularWait')
+        };
+
+        // Initialize simulation
+        function initSimulation() {
+            state.step = 0;
+            state.deadlock = false;
+            state.processes = [
+                { id: 'P1', name: 'P1', x: 100, y: 100, color: '#4361ee' },
+                { id: 'P2', name: 'P2', x: 300, y: 100, color: '#3a0ca3' },
+                { id: 'P3', name: 'P3', x: 100, y: 300, color: '#7209b7' },
+                { id: 'P4', name: 'P4', x: 300, y: 300, color: '#f72585' }
+            ];
+            
+            state.resources = [
+                { id: 'R1', name: 'A', x: 200, y: 100, color: '#4cc9f0' },
+                { id: 'R2', name: 'B', x: 200, y: 300, color: '#4895ef' },
+                { id: 'R3', name: 'C', x: 100, y: 200, color: '#560bad' },
+                { id: 'R4', name: 'D', x: 300, y: 200, color: '#b5179e' }
+            ];
+            
+            state.allocations = [];
+            state.requests = [];
+            
+            updateVisualization();
+            addLogEntry('Simulation initialized with ' + getScenarioName(state.scenario) + ' scenario.', 'success');
+            updateConditionCards();
+        }
+
+        // Get display name for scenario
+        function getScenarioName(scenario) {
+            const names = {
+                'no-deadlock': 'No Deadlock',
+                'deadlock': 'Deadlock',
+                'prevention': 'Prevention',
+                'avoidance': 'Avoidance'
+            };
+            return names[scenario] || scenario;
+        }
+
+        // Update the visualization
+        function updateVisualization() {
+            simulationArea.innerHTML = '';
+            
+            // Draw connections first (so they appear behind elements)
+            drawConnections();
+            
+            // Draw resources
+            state.resources.forEach(resource => {
+                const resourceEl = document.createElement('div');
+                resourceEl.className = 'resource';
+                resourceEl.id = resource.id;
+                resourceEl.style.backgroundColor = resource.color;
+                resourceEl.style.left = resource.x + 'px';
+                resourceEl.style.top = resource.y + 'px';
+                resourceEl.textContent = resource.name;
+                simulationArea.appendChild(resourceEl);
+            });
+            
+            // Draw processes
+            state.processes.forEach(process => {
+                const processEl = document.createElement('div');
+                processEl.className = 'process';
+                processEl.id = process.id;
+                processEl.style.backgroundColor = process.color;
+                processEl.style.left = process.x + 'px';
+                processEl.style.top = process.y + 'px';
+                processEl.textContent = process.name;
+                
+                // Add deadlock animation if in deadlock
+                if (state.deadlock) {
+                    processEl.classList.add('deadlock');
+                }
+                
+                simulationArea.appendChild(processEl);
+            });
+        }
+
+        // Draw connections between processes and resources
+        function drawConnections() {
+            // Draw allocation connections
+            state.allocations.forEach(allocation => {
+                const process = state.processes.find(p => p.id === allocation.processId);
+                const resource = state.resources.find(r => r.id === allocation.resourceId);
+                
+                if (process && resource) {
+                    drawConnection(process, resource, '#4cc9f0');
+                    
+                    // Add allocated class to resource
+                    setTimeout(() => {
+                        const resourceEl = document.getElementById(resource.id);
+                        if (resourceEl) resourceEl.classList.add('allocated');
+                    }, 100);
+                }
+            });
+            
+            // Draw request connections
+            state.requests.forEach(request => {
+                const process = state.processes.find(p => p.id === request.processId);
+                const resource = state.resources.find(r => r.id === request.resourceId);
+                
+                if (process && resource) {
+                    drawConnection(process, resource, '#f72585', true);
+                    
+                    // Add requested class to resource
+                    setTimeout(() => {
+                        const resourceEl = document.getElementById(resource.id);
+                        if (resourceEl) resourceEl.classList.add('requested');
+                    }, 100);
+                }
+            });
+        }
+
+        // Draw a connection line between a process and a resource
+        function drawConnection(process, resource, color, isDashed = false) {
+            const connection = document.createElement('div');
+            connection.className = 'connection';
+            connection.style.backgroundColor = color;
+            
+            const dx = resource.x - process.x;
+            const dy = resource.y - process.y;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+            
+            connection.style.width = length + 'px';
+            connection.style.left = (process.x + 35) + 'px';
+            connection.style.top = (process.y + 35) + 'px';
+            connection.style.transform = `rotate(${angle}deg)`;
+            
+            if (isDashed) {
+                connection.style.backgroundImage = `linear-gradient(90deg, ${color} 50%, transparent 50%)`;
+                connection.style.backgroundSize = '10px 2px';
+                connection.style.backgroundColor = 'transparent';
+            }
+            
+            simulationArea.appendChild(connection);
+        }
+
+        // Execute one step of the simulation
+        function stepForward() {
+            state.step++;
+            
+            if (state.scenario === 'no-deadlock') {
+                noDeadlockScenario();
+            } else if (state.scenario === 'deadlock') {
+                deadlockScenario();
+            } else if (state.scenario === 'prevention') {
+                preventionScenario();
+            } else if (state.scenario === 'avoidance') {
+                avoidanceScenario();
+            }
+            
+            updateVisualization();
+            checkDeadlock();
+            updateConditionCards();
+        }
+
+        // Scenario where no deadlock occurs
+        function noDeadlockScenario() {
+            if (state.step === 1) {
+                state.allocations.push({ processId: 'P1', resourceId: 'R1' });
+                addLogEntry('P1 allocated Resource A', 'success');
+            } else if (state.step === 2) {
+                state.allocations.push({ processId: 'P2', resourceId: 'R2' });
+                addLogEntry('P2 allocated Resource B', 'success');
+            } else if (state.step === 3) {
+                state.allocations.push({ processId: 'P3', resourceId: 'R3' });
+                addLogEntry('P3 allocated Resource C', 'success');
+            } else if (state.step === 4) {
+                state.allocations.push({ processId: 'P4', resourceId: 'R4' });
+                addLogEntry('P4 allocated Resource D', 'success');
+            } else if (state.step === 5) {
+                state.allocations = state.allocations.filter(a => a.processId !== 'P1');
+                addLogEntry('P1 released Resource A', 'success');
+            } else if (state.step === 6) {
+                state.allocations.push({ processId: 'P2', resourceId: 'R1' });
+                addLogEntry('P2 allocated Resource A', 'success');
+            } else if (state.step === 7) {
+                state.allocations = state.allocations.filter(a => a.processId !== 'P2');
+                addLogEntry('P2 released all resources', 'success');
+                addLogEntry('No deadlock occurred!', 'success');
+            }
+        }
+
+        // Scenario where deadlock occurs
+        function deadlockScenario() {
+            if (state.step === 1) {
+                state.allocations.push({ processId: 'P1', resourceId: 'R1' });
+                state.requests.push({ processId: 'P1', resourceId: 'R2' });
+                addLogEntry('P1 allocated Resource A and requested Resource B', 'warning');
+            } else if (state.step === 2) {
+                state.allocations.push({ processId: 'P2', resourceId: 'R2' });
+                state.requests.push({ processId: 'P2', resourceId: 'R3' });
+                addLogEntry('P2 allocated Resource B and requested Resource C', 'warning');
+            } else if (state.step === 3) {
+                state.allocations.push({ processId: 'P3', resourceId: 'R3' });
+                state.requests.push({ processId: 'P3', resourceId: 'R4' });
+                addLogEntry('P3 allocated Resource C and requested Resource D', 'warning');
+            } else if (state.step === 4) {
+                state.allocations.push({ processId: 'P4', resourceId: 'R4' });
+                state.requests.push({ processId: 'P4', resourceId: 'R1' });
+                addLogEntry('P4 allocated Resource D and requested Resource A', 'warning');
+                addLogEntry('Circular wait condition created!', 'error');
+            }
+        }
+
+        // Scenario demonstrating deadlock prevention
+        function preventionScenario() {
+            if (state.step === 1) {
+                addLogEntry('Prevention: Require processes to request all resources at once', 'success');
+            } else if (state.step === 2) {
+                state.allocations.push(
+                    { processId: 'P1', resourceId: 'R1' },
+                    { processId: 'P1', resourceId: 'R2' }
+                );
+                addLogEntry('P1 allocated both Resource A and Resource B', 'success');
+            } else if (state.step === 3) {
+                state.allocations.push(
+                    { processId: 'P2', resourceId: 'R3' },
+                    { processId: 'P2', resourceId: 'R4' }
+                );
+                addLogEntry('P2 allocated both Resource C and Resource D', 'success');
+            } else if (state.step === 4) {
+                state.allocations = state.allocations.filter(a => a.processId !== 'P1');
+                addLogEntry('P1 released all resources', 'success');
+            } else if (state.step === 5) {
+                state.allocations.push({ processId: 'P3', resourceId: 'R1' });
+                addLogEntry('P3 allocated Resource A', 'success');
+                addLogEntry('Deadlock prevented!', 'success');
+            }
+        }
+
+        // Scenario demonstrating deadlock avoidance
+        function avoidanceScenario() {
+            if (state.step === 1) {
+                addLogEntry('Avoidance: Banker\'s algorithm checks for safe state', 'success');
+            } else if (state.step === 2) {
+                state.allocations.push({ processId: 'P1', resourceId: 'R1' });
+                addLogEntry('P1 allocated Resource A', 'success');
+            } else if (state.step === 3) {
+                state.requests.push({ processId: 'P2', resourceId: 'R2' });
+                addLogEntry('P2 requested Resource B - GRANTED (safe state)', 'success');
+                state.allocations.push({ processId: 'P2', resourceId: 'R2' });
+            } else if (state.step === 4) {
+                state.requests.push({ processId: 'P3', resourceId: 'R1' });
+                addLogEntry('P3 requested Resource A - DENIED (would lead to unsafe state)', 'error');
+            } else if (state.step === 5) {
+                state.allocations = state.allocations.filter(a => a.processId !== 'P1');
+                addLogEntry('P1 released Resource A', 'success');
+            } else if (state.step === 6) {
+                state.allocations.push({ processId: 'P3', resourceId: 'R1' });
+                addLogEntry('P3 allocated Resource A - GRANTED (now safe state)', 'success');
+                addLogEntry('Deadlock avoided!', 'success');
+            }
+        }
+
+        // Check if deadlock has occurred
+        function checkDeadlock() {
+            if (state.scenario === 'deadlock' && state.step >= 4) {
+                state.deadlock = true;
+                addLogEntry('DEADLOCK DETECTED! All processes are blocked.', 'error');
+            } else {
+                state.deadlock = false;
+            }
+        }
+
+        // Update the condition cards based on current state
+        function updateConditionCards() {
+            // Reset all cards
+            Object.values(conditionCards).forEach(card => {
+                card.classList.remove('active', 'deadlock');
+            });
+            
+            if (state.deadlock) {
+                // All conditions are active in a deadlock
+                Object.values(conditionCards).forEach(card => {
+                    card.classList.add('deadlock');
+                });
+            } else if (state.scenario === 'deadlock' && state.step >= 1) {
+                conditionCards.mutualExclusion.classList.add('active');
+                
+                if (state.step >= 2) {
+                    conditionCards.holdAndWait.classList.add('active');
+                }
+                
+                if (state.step >= 3) {
+                    conditionCards.noPreemption.classList.add('active');
+                }
+                
+                if (state.step >= 4) {
+                    conditionCards.circularWait.classList.add('active');
+                }
+            } else if (state.scenario === 'prevention') {
+                if (state.step >= 2) {
+                    conditionCards.holdAndWait.classList.add('active');
+                }
+            }
+        }
+
+        // Force a deadlock situation
+        function forceDeadlock() {
+            state.scenario = 'deadlock';
+            state.step = 3; // Just before deadlock
+            scenarioBtns.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.scenario === 'deadlock');
+            });
+            
+            // Set up the deadlock conditions
+            state.allocations = [
+                { processId: 'P1', resourceId: 'R1' },
+                { processId: 'P2', resourceId: 'R2' },
+                { processId: 'P3', resourceId: 'R3' }
+            ];
+            
+            state.requests = [
+                { processId: 'P1', resourceId: 'R2' },
+                { processId: 'P2', resourceId: 'R3' },
+                { processId: 'P3', resourceId: 'R4' }
+            ];
+            
+            updateVisualization();
+            addLogEntry('Forced deadlock conditions created.', 'warning');
+            updateConditionCards();
+        }
+
+        // Add an entry to the log
+        function addLogEntry(message, type) {
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `Step ${state.step}: ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // Event listeners
+        stepBtn.addEventListener('click', stepForward);
+        
+        resetBtn.addEventListener('click', () => {
+            initSimulation();
+        });
+        
+        deadlockBtn.addEventListener('click', forceDeadlock);
+        
+        scenarioBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                scenarioBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.scenario = btn.dataset.scenario;
+                initSimulation();
+            });
+        });
+
+        // Initialize the simulation
+        initSimulation();
+    </script>
+</body>
+</html>
